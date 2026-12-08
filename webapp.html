@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>High Roll — Dice Guess</title>
+  <style>
+    :root { color-scheme: dark; --ink:#f5f5f4; --muted:#a8a29e; --lime:#c7f36b; --panel:#1c2431; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; color:var(--ink); background:radial-gradient(ellipse at 50% 0%,#26364b 0,#111827 54%); font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+    .home-link { position:fixed; top:20px; left:22px; z-index:1; padding:10px 16px; border:1px solid #ffffff2b; border-radius:999px; color:var(--ink); background:#ffffff0c; font-size:.9rem; font-weight:750; text-decoration:none; transition:background .15s,transform .15s; }
+    .home-link:hover { background:#ffffff1a; transform:translateY(-1px); }
+    .home-link:focus-visible { outline:3px solid var(--lime); outline-offset:3px; }
+    .game { width:min(100%,560px); text-align:center; }
+    .eyebrow { color:var(--lime); font-size:.76rem; font-weight:800; letter-spacing:.2em; text-transform:uppercase; }
+    h1 { margin:10px 0 8px; font-size:clamp(2.6rem,10vw,4.5rem); line-height:1; letter-spacing:-.07em; }
+    .intro { margin:0 auto 26px; max-width:390px; color:var(--muted); line-height:1.6; }
+    .table { padding:clamp(22px,6vw,38px); border:1px solid #ffffff17; border-radius:28px; background:linear-gradient(145deg,#ffffff0c,#ffffff04); box-shadow:0 24px 80px #0005; }
+    .roll-label { color:var(--muted); font-size:.72rem; font-weight:800; letter-spacing:.16em; text-transform:uppercase; }
+    .dice { min-height:108px; display:flex; justify-content:center; align-items:center; gap:16px; margin:16px 0 18px; }
+    .die { width:clamp(72px,20vw,92px); aspect-ratio:1; display:grid; place-items:center; border-radius:20px; color:#17202a; background:#f8f7f2; font-size:4rem; line-height:1; box-shadow:inset 0 -5px 0 #d6d4cc,0 12px 28px #0004; }
+    .total { margin:0; font-size:1rem; color:var(--muted); }
+    .total strong { margin-left:5px; color:var(--ink); font-size:1.5rem; }
+    .prompt { margin:30px 0 14px; font-size:1.08rem; font-weight:700; }
+    .choices { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .choices[hidden] { display:none; }
+    button { min-height:58px; border:0; border-radius:15px; font:inherit; font-weight:850; cursor:pointer; transition:transform .15s,filter .15s,opacity .15s; }
+    button:hover:not(:disabled) { transform:translateY(-2px); filter:brightness(1.08); }
+    button:focus-visible { outline:3px solid white; outline-offset:3px; }
+    .choice { color:#17202a; background:var(--lime); font-size:1rem; }
+    .choice:last-child { background:#f8f7f2; }
+    button:disabled { opacity:.45; cursor:not-allowed; }
+    .result { min-height:28px; margin:16px 0 0; color:var(--muted); font-weight:650; }
+    .result.good { color:var(--lime); }
+    .result.bad { color:#ff9c88; }
+    .next { width:100%; margin-top:8px; color:white; background:#334155; }
+    .next[hidden] { display:none; }
+    .stats { display:flex; justify-content:center; gap:28px; margin-top:23px; color:var(--muted); font-size:.88rem; }
+    .stats strong { color:var(--ink); }
+    .note { margin:21px 0 0; color:#78716c; font-size:.78rem; }
+    .win-screen { position:fixed; inset:0; z-index:5; display:grid; place-items:center; padding:24px; background:#080d16df; backdrop-filter:blur(8px); }
+    .win-screen[hidden] { display:none; }
+    .win-card { width:min(100%,420px); padding:38px 28px; border:1px solid #ffffff24; border-radius:26px; background:#1c2431; text-align:center; box-shadow:0 24px 80px #0008; }
+    .win-card h2 { margin:0 0 12px; color:var(--lime); font-size:clamp(2.5rem,10vw,3.5rem); letter-spacing:-.06em; }
+    .win-card p { margin:0 0 24px; color:var(--muted); line-height:1.6; }
+    .play-again { width:100%; color:#17202a; background:var(--lime); }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none !important; } }
+    @media (max-width:420px) { .home-link { top:12px; left:12px; } }
+  </style>
+</head>
+<body>
+  <a class="home-link" href="index.html">Home</a>
+  <main class="game">
+    <div class="eyebrow">A little luck, a little logic</div>
+    <h1>High Roll</h1>
+    <p class="intro">Two dice. One guess. Will the next total be higher or lower than the last?</p>
+    <section class="table" aria-label="Dice guessing game">
+      <div class="roll-label" id="rollLabel">Starting roll</div>
+      <div class="dice" aria-live="polite" aria-label="Dice showing 3 and 4">
+        <span class="die" id="dieOne" aria-hidden="true">⚂</span>
+        <span class="die" id="dieTwo" aria-hidden="true">⚃</span>
+      </div>
+      <p class="total">Current total <strong id="total">7</strong></p>
+      <p class="prompt" id="prompt">Ready? Roll to set your starting total.</p>
+      <div class="choices" id="choices" hidden>
+        <button class="choice" data-guess="higher">↗ Higher</button>
+        <button class="choice" data-guess="lower">↘ Lower</button>
+      </div>
+      <p class="result" id="result" role="status" aria-live="polite"></p>
+      <button class="next" id="nextButton">Roll the dice</button>
+      <div class="stats" aria-label="Game score">
+        <span>Streak <strong id="streak">0</strong></span>
+        <span>Best <strong id="best">0</strong></span>
+        <span>Rounds <strong id="rounds">0</strong></span>
+      </div>
+    </section>
+    <p class="note">The next roll can’t match the current total.</p>
+  </main>
+  <section class="win-screen" id="winScreen" role="dialog" aria-modal="true" aria-labelledby="winTitle" hidden>
+    <div class="win-card">
+      <h2 id="winTitle">You Win!</h2>
+      <p>You guessed correctly 10 times in a row. That’s a perfect streak!</p>
+      <button class="play-again" id="playAgain">Play again</button>
+    </div>
+  </section>
+  <script>
+    (() => {
+      const faces = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+      const dieOne = document.querySelector('#dieOne');
+      const dieTwo = document.querySelector('#dieTwo');
+      const dice = document.querySelector('.dice');
+      const totalDisplay = document.querySelector('#total');
+      const rollLabel = document.querySelector('#rollLabel');
+      const prompt = document.querySelector('#prompt');
+      const result = document.querySelector('#result');
+      const choices = document.querySelector('#choices');
+      const nextButton = document.querySelector('#nextButton');
+      const streakDisplay = document.querySelector('#streak');
+      const bestDisplay = document.querySelector('#best');
+      const roundsDisplay = document.querySelector('#rounds');
+      const winScreen = document.querySelector('#winScreen');
+      const playAgainButton = document.querySelector('#playAgain');
+      const choiceButtons = document.querySelectorAll('.choice');
+      let currentTotal = null;
+      let streak = 0;
+      let best = 0;
+      let rounds = 0;
+      let guess = null;
+
+      function rollDifferentFrom(previousTotal) {
+        let first, second, total;
+        do {
+          first = Math.floor(Math.random() * 6) + 1;
+          second = Math.floor(Math.random() * 6) + 1;
+          total = first + second;
+        } while (total === previousTotal);
+        return { first, second, total };
+      }
+
+      function showRoll(roll) {
+        dieOne.textContent = faces[roll.first];
+        dieTwo.textContent = faces[roll.second];
+        totalDisplay.textContent = roll.total;
+        dice.setAttribute('aria-label', `Dice showing ${roll.first} and ${roll.second}, total ${roll.total}`);
+        currentTotal = roll.total;
+      }
+
+      function updateStats() {
+        streakDisplay.textContent = streak;
+        bestDisplay.textContent = best;
+        roundsDisplay.textContent = rounds;
+      }
+
+      nextButton.addEventListener('click', () => {
+        if (currentTotal === null) {
+          showRoll(rollDifferentFrom(null));
+          rollLabel.textContent = 'Starting roll';
+          prompt.textContent = 'Will the next total be higher or lower?';
+          choices.hidden = false;
+          nextButton.hidden = true;
+          return;
+        }
+        if (!guess) return;
+        const previous = currentTotal;
+        const roll = rollDifferentFrom(previous);
+        const won = (guess === 'higher' && roll.total > previous) || (guess === 'lower' && roll.total < previous);
+        showRoll(roll);
+        rounds += 1;
+        if (won) {
+          streak += 1;
+          best = Math.max(best, streak);
+          result.textContent = `You got it! ${roll.total} is ${guess} than ${previous}.`;
+          result.className = 'result good';
+          prompt.textContent = 'Keep the streak going. Higher or lower?';
+        } else {
+          streak = 0;
+          result.textContent = `Not this time. ${roll.total} is ${roll.total > previous ? 'higher' : 'lower'} than ${previous}.`;
+          result.className = 'result bad';
+          prompt.textContent = 'New roll, new chance. Higher or lower?';
+        }
+        updateStats();
+        if (streak === 10) {
+          choices.hidden = true;
+          nextButton.hidden = true;
+          winScreen.hidden = false;
+          playAgainButton.focus();
+          return;
+        }
+        guess = null;
+        choiceButtons.forEach(button => button.disabled = false);
+        choices.hidden = false;
+        nextButton.hidden = true;
+        rollLabel.textContent = 'Latest roll';
+      });
+
+      choiceButtons.forEach(button => {
+        button.addEventListener('click', () => {
+          if (guess) return;
+          guess = button.dataset.guess;
+          choiceButtons.forEach(choice => choice.disabled = true);
+          nextButton.textContent = 'Reveal the roll';
+          nextButton.hidden = false;
+          result.textContent = `You guessed ${guess}. Ready to find out?`;
+          result.className = 'result';
+        });
+      });
+
+      playAgainButton.addEventListener('click', () => {
+        currentTotal = null;
+        streak = 0;
+        rounds = 0;
+        guess = null;
+        updateStats();
+        dieOne.textContent = faces[3];
+        dieTwo.textContent = faces[4];
+        totalDisplay.textContent = '7';
+        dice.setAttribute('aria-label', 'Dice showing 3 and 4, total 7');
+        rollLabel.textContent = 'Starting roll';
+        prompt.textContent = 'Ready? Roll to set your starting total.';
+        result.textContent = '';
+        result.className = 'result';
+        choiceButtons.forEach(button => button.disabled = false);
+        choices.hidden = true;
+        nextButton.textContent = 'Roll the dice';
+        nextButton.hidden = false;
+        winScreen.hidden = true;
+        nextButton.focus();
+      });
+    })();
+  </script>
+</body>
+</html>
